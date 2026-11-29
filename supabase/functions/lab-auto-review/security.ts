@@ -1,9 +1,21 @@
-const ALLOWED_HOSTS = new Set(['github.com', 'www.github.com', 'gitlab.com'])
+// SSRF-safe fetching for the lab-auto-review function.
+// -----------------------------------------------------------------------------
+// Submissions and the GitHub API are fetched from inside a privileged function,
+// so every request is checked before it leaves: HTTPS only, an allow-list of
+// hosts, no credentials in the URL, the standard port, and — re-checked on every
+// redirect hop — a destination that resolves exclusively to public IP addresses.
+// Responses are bounded in size and time. This module does the fetching and the
+// address checks; evidence.ts decides what a response proves.
 
 export const MAX_REDIRECTS = 3
-export const MAX_RESPONSE_BYTES = 64 * 1024
+export const MAX_RESPONSE_BYTES = 256 * 1024
 export const CHECK_TIMEOUT_MS = 8_000
 export const MAX_URL_LENGTH = 2_048
+
+// Hosts a *student submission* may point at.
+export const REPO_HOSTS = new Set(['github.com', 'www.github.com', 'gitlab.com'])
+// Hosts the function itself may call to gather evidence.
+export const API_HOSTS = new Set(['api.github.com'])
 
 type DnsRecordType = 'A' | 'AAAA'
 export type DnsResolver = (
@@ -16,16 +28,17 @@ export type DestinationCheck =
   | { ok: true; url: URL }
   | { ok: false; detail: string }
 
-export type UrlCheck =
-  | { decision: 'approve' | 'reject'; detail: string }
-  | { decision: 'manual'; detail: string }
+export type SafeFetchResult =
+  | { ok: true; status: number; headers: Headers; text: string }
+  | { ok: false; detail: string }
 
 const systemDnsResolver: DnsResolver = (hostname, recordType, signal) =>
-  Deno.resolveDns(hostname, recordType, { signal })
+  // Deno is only referenced when no resolver is injected (production path).
+  (globalThis as { Deno?: { resolveDns: DnsResolver } }).Deno!.resolveDns(hostname, recordType, { signal })
 
-export function parseAllowedUrl(raw: string): DestinationCheck {
+export function parseAllowedUrl(raw: string, allowedHosts: Set<string> = REPO_HOSTS): DestinationCheck {
   if (raw.length > MAX_URL_LENGTH) {
-    return { ok: false, detail: 'The repository URL is too long to check automatically.' }
+    return { ok: false, detail: 'The URL is too long to check automatically.' }
   }
 
   let url: URL
@@ -36,21 +49,16 @@ export function parseAllowedUrl(raw: string): DestinationCheck {
   }
 
   if (url.protocol !== 'https:') {
-    return { ok: false, detail: 'Automatic review only checks HTTPS repository links.' }
+    return { ok: false, detail: 'Automatic review only checks HTTPS links.' }
   }
   if (url.username || url.password) {
-    return { ok: false, detail: 'Repository links cannot contain credentials.' }
+    return { ok: false, detail: 'Links cannot contain credentials.' }
   }
   if (url.port && url.port !== '443') {
-    return { ok: false, detail: 'Repository links must use the standard HTTPS port.' }
+    return { ok: false, detail: 'Links must use the standard HTTPS port.' }
   }
-  if (!ALLOWED_HOSTS.has(url.hostname)) {
+  if (!allowedHosts.has(url.hostname)) {
     return { ok: false, detail: 'This host is not supported for automatic review.' }
-  }
-
-  const pathParts = url.pathname.split('/').filter(Boolean)
-  if (pathParts.length < 2) {
-    return { ok: false, detail: 'That link points to a profile, not a repository.' }
   }
 
   return { ok: true, url }
@@ -60,8 +68,9 @@ export async function validateDestination(
   candidate: string | URL,
   signal: AbortSignal,
   resolver: DnsResolver = systemDnsResolver,
+  allowedHosts: Set<string> = REPO_HOSTS,
 ): Promise<DestinationCheck> {
-  const parsed = parseAllowedUrl(String(candidate))
+  const parsed = parseAllowedUrl(String(candidate), allowedHosts)
   if (!parsed.ok) return parsed
 
   const answers = await Promise.allSettled([
@@ -75,7 +84,6 @@ export async function validateDestination(
       addresses.push(...answer.value)
       continue
     }
-
     // A hostname can be IPv4-only or IPv6-only. A missing record family is
     // harmless; timeouts and other resolver errors make the destination unsafe.
     if (!isMissingDnsRecord(answer.reason)) {
@@ -90,19 +98,34 @@ export async function validateDestination(
   return parsed
 }
 
-export async function checkUrl(
+// A GET that enforces every address and size guard on each redirect hop and
+// returns the (bounded) response body as text. Callers parse it.
+export async function safeFetch(
   raw: string,
-  resolver: DnsResolver = systemDnsResolver,
-  fetcher: typeof fetch = fetch,
-): Promise<UrlCheck> {
+  opts: {
+    resolver?: DnsResolver
+    fetcher?: typeof fetch
+    allowedHosts?: Set<string>
+    headers?: Record<string, string>
+    maxBytes?: number
+    signal?: AbortSignal
+  } = {},
+): Promise<SafeFetchResult> {
+  const resolver = opts.resolver ?? systemDnsResolver
+  const fetcher = opts.fetcher ?? fetch
+  const allowedHosts = opts.allowedHosts ?? REPO_HOSTS
+  const maxBytes = opts.maxBytes ?? MAX_RESPONSE_BYTES
+
   const controller = new AbortController()
+  const onAbort = () => controller.abort()
+  if (opts.signal) opts.signal.addEventListener('abort', onAbort, { once: true })
   const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS)
   let current = raw
 
   try {
     for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
-      const destination = await validateDestination(current, controller.signal, resolver)
-      if (!destination.ok) return { decision: 'manual', detail: `${destination.detail} A mentor will review it.` }
+      const destination = await validateDestination(current, controller.signal, resolver, allowedHosts)
+      if (!destination.ok) return { ok: false, detail: destination.detail }
 
       const response = await fetcher(destination.url, {
         method: 'GET',
@@ -110,7 +133,8 @@ export async function checkUrl(
         signal: controller.signal,
         headers: {
           'User-Agent': 'zcash-builders-auto-review',
-          Range: `bytes=0-${MAX_RESPONSE_BYTES - 1}`,
+          ...opts.headers,
+          Range: `bytes=0-${maxBytes - 1}`,
         },
       })
 
@@ -118,59 +142,60 @@ export async function checkUrl(
         const location = response.headers.get('Location')
         await response.body?.cancel()
         if (!location || redirectCount === MAX_REDIRECTS) {
-          return { decision: 'manual', detail: 'The redirect could not be checked safely. A mentor will review it.' }
+          return { ok: false, detail: 'The redirect could not be checked safely.' }
         }
         current = new URL(location, destination.url).toString()
         continue
       }
 
-      if (response.ok) {
-        const contentLength = Number(response.headers.get('Content-Length') ?? 0)
-        if (contentLength > MAX_RESPONSE_BYTES) {
-          await response.body?.cancel()
-          return { decision: 'manual', detail: 'The response is too large to check automatically. A mentor will review it.' }
-        }
-
-        const withinLimit = await consumeBoundedResponse(response, MAX_RESPONSE_BYTES)
-        if (!withinLimit) {
-          return { decision: 'manual', detail: 'The response is too large to check automatically. A mentor will review it.' }
-        }
-        return { decision: 'approve', detail: `Auto-approved: the repository is reachable (HTTP ${response.status}).` }
+      const declared = Number(response.headers.get('Content-Length') ?? 0)
+      if (declared > maxBytes) {
+        await response.body?.cancel()
+        return { ok: false, detail: 'The response is too large to check automatically.' }
       }
 
-      await response.body?.cancel()
-      const detail = response.status === 404
-        ? 'The repository was not found — is it private? A mentor will review it.'
-        : `The link responded with HTTP ${response.status}. A mentor will review it.`
-      return { decision: 'reject', detail }
+      const bounded = await readBounded(response, maxBytes)
+      if (bounded === null) {
+        return { ok: false, detail: 'The response is too large to check automatically.' }
+      }
+      return { ok: true, status: response.status, headers: response.headers, text: bounded }
     }
   } catch {
-    return { decision: 'manual', detail: 'The destination could not be checked safely. A mentor will review it.' }
+    return { ok: false, detail: 'The destination could not be checked safely.' }
   } finally {
     clearTimeout(timeout)
+    if (opts.signal) opts.signal.removeEventListener('abort', onAbort)
   }
 
-  return { decision: 'manual', detail: 'The redirect limit was reached. A mentor will review it.' }
+  return { ok: false, detail: 'The redirect limit was reached.' }
 }
 
-async function consumeBoundedResponse(response: Response, maxBytes: number): Promise<boolean> {
-  if (!response.body) return true
+async function readBounded(response: Response, maxBytes: number): Promise<string | null> {
+  if (!response.body) return ''
   const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
   let bytesRead = 0
-
   try {
     while (true) {
       const { done, value } = await reader.read()
-      if (done) return true
+      if (done) break
       bytesRead += value.byteLength
       if (bytesRead > maxBytes) {
         await reader.cancel()
-        return false
+        return null
       }
+      chunks.push(value)
     }
   } finally {
     reader.releaseLock()
   }
+  const merged = new Uint8Array(bytesRead)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
 }
 
 function isMissingDnsRecord(error: unknown): boolean {
