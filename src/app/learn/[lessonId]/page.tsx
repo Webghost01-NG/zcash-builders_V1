@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Sidebar from '@/components/nav/Sidebar'
 import { LESSON_MAP, STAGE_LESSON_IDS } from '@/lib/curriculum/lessons'
+import { fetchLessonVideos, fetchPublishedCustomLesson, fetchPublishedCustomLessons, toLesson, type LessonVideo } from '@/lib/curriculum/custom-lessons'
 import type { Profile } from '@/types'
 
 /* ─── Palette tokens ─────────────────────────────────────────── */
@@ -49,19 +50,26 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
   const router = useRouter()
   const supabase = createClient()
 
-  const lesson = LESSON_MAP.get(lessonId)
+  const staticLesson = LESSON_MAP.get(lessonId)
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [customLesson, setCustomLesson] = useState<ReturnType<typeof toLesson> | null>(null)
+  const [lessonVideos, setLessonVideos] = useState<LessonVideo[]>([])
   const [completed, setCompleted] = useState(false)
   const [marking, setMarking] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [stageLessons, setStageLessons] = useState<{ id: string; title: string; completed: boolean }[]>([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const lesson = staticLesson ?? customLesson
 
   /* ── Auth + profile ── */
   useEffect(() => {
+    let cancelled = false
     ;(async () => {
+      setLoading(true)
+      setCustomLesson(null)
+      setLessonVideos([])
       if (!supabase) { router.push('/'); return }
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/'); return }
@@ -73,13 +81,29 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
         .single()
 
       if (!p || !p.cohort_id) { router.push('/portal'); return }
+      if (cancelled) return
       setProfile(p)
 
-      if (!lesson) { setLoading(false); return }
+      const [customLessonResult, customLessonsResult, videosResult] = await Promise.all([
+        staticLesson ? Promise.resolve({ lesson: null }) : fetchPublishedCustomLesson(supabase, lessonId),
+        fetchPublishedCustomLessons(supabase),
+        fetchLessonVideos(supabase, lessonId),
+      ])
+      if (cancelled) return
+
+      const activeLesson = staticLesson ?? (customLessonResult.lesson ? toLesson(customLessonResult.lesson) : null)
+      if (!staticLesson && activeLesson) setCustomLesson(activeLesson)
+      setLessonVideos(videosResult.videos)
+      if (!activeLesson) { setLoading(false); return }
 
       /* ── Fetch lesson progress for this stage ── */
-      const stage = lesson.stage
-      const ids = STAGE_LESSON_IDS[stage] ?? []
+      const stage = activeLesson.stage
+      const customStageLessons = customLessonsResult.lessons
+        .filter(custom => custom.stage === stage && !LESSON_MAP.has(custom.id))
+      const ids = [...new Set([
+        ...(STAGE_LESSON_IDS[stage] ?? []),
+        ...customStageLessons.map(custom => custom.id),
+      ])]
 
       const { data: progressRows } = await supabase
         .from('lesson_progress')
@@ -88,18 +112,20 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
         .eq('stage', stage)
         .in('lesson_id', ids)
 
+      if (cancelled) return
       const completedSet = new Set((progressRows ?? []).filter((r: {lesson_id: string; completed: boolean}) => r.completed).map((r: {lesson_id: string; completed: boolean}) => r.lesson_id))
-      setCompleted(completedSet.has(lesson.id))
+      setCompleted(completedSet.has(activeLesson.id))
 
       setStageLessons(ids.map(id => ({
         id,
-        title: LESSON_MAP.get(id)?.title ?? id,
+        title: LESSON_MAP.get(id)?.title ?? customStageLessons.find(custom => custom.id === id)?.title ?? id,
         completed: completedSet.has(id),
       })))
 
       setLoading(false)
     })()
-  }, [lessonId])
+    return () => { cancelled = true }
+  }, [lessonId, router, staticLesson, supabase])
 
   const showToast = (msg: string, type: 'success' | 'error') => {
     setToast({ msg, type })
@@ -193,7 +219,7 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', padding: '40px' }}>
           <div style={{ fontSize: '48px' }}>📭</div>
           <div style={{ fontSize: '20px', color: C.ink, fontWeight: 600 }}>Lesson not found</div>
-          <div style={{ fontSize: '14px', color: C.ink3 }}>The lesson ID <code style={{ background: C.bg3, padding: '2px 6px', borderRadius: '4px', fontFamily: 'var(--mono)' }}>{lessonId}</code> doesn&apos;t exist.</div>
+          <div style={{ fontSize: '14px', color: C.ink3 }}>This lesson may be unpublished or removed. If it is republished with the same ID, saved progress will still be available.</div>
           <Link href="/learn" style={{ marginTop: '8px', padding: '10px 20px', background: C.goldFaint, border: `1px solid ${C.goldDim}`, borderRadius: '8px', color: C.gold, fontSize: '14px', fontWeight: 500, textDecoration: 'none' }}>
             ← Back to Learning Path
           </Link>
@@ -303,6 +329,19 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
               }}
             />
 
+            {lessonVideos.length > 0 && (
+              <section aria-labelledby="lesson-videos-heading" style={{ marginTop: '32px', padding: '18px 20px', border: `1px solid ${C.line2}`, borderRadius: '10px', background: C.bg2 }}>
+                <h2 id="lesson-videos-heading" style={{ fontSize: '16px', fontFamily: 'var(--serif)', color: C.ink, margin: '0 0 12px' }}>Lesson videos</h2>
+                <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {lessonVideos.map(video => (
+                    <li key={video.id}>
+                      <a href={video.url} target="_blank" rel="noopener noreferrer" style={{ color: C.blue, textDecoration: 'underline', textUnderlineOffset: '3px' }}>{video.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {/* ── Mark Complete / Next ── */}
             <div style={{ marginTop: '56px', paddingTop: '32px', borderTop: `1px solid ${C.line}`, display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
               {!completed ? (
@@ -394,7 +433,7 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
               <div style={{ flex: 1, height: '4px', background: C.bg3, borderRadius: '2px', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${stageLessons.length ? (doneCount / stageLessons.length) * 100 : 0}%`, background: stageMeta.color, borderRadius: '2px', transition: 'width 0.4s' }} />
+                <div style={{ height: '100%', width: '100%', transform: `scaleX(${stageLessons.length ? doneCount / stageLessons.length : 0})`, transformOrigin: 'left', background: stageMeta.color, borderRadius: '2px', transition: 'transform 0.4s' }} />
               </div>
               <span style={{ fontSize: '11px', fontFamily: 'var(--mono)', color: C.ink4 }}>{doneCount}/{stageLessons.length}</span>
             </div>
