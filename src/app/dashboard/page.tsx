@@ -359,7 +359,7 @@ export default function DashboardPage() {
             {completedLessons} / {totalLessons} lessons · {Object.keys(labSubs).length} / {TOTAL_LABS} labs submitted · {profile?.xp || 0} XP
           </div>
           <div style={{ height: '4px', background: 'var(--bg-4)', borderRadius: '2px', overflow: 'hidden', marginTop: '12px' }}>
-            <div style={{ height: '100%', width: `${overallPct}%`, background: 'var(--gold)', borderRadius: '2px', transition: 'width 0.3s' }} />
+            <div style={{ height: '100%', width: '100%', transform: `scaleX(${overallPct / 100})`, transformOrigin: 'left', background: 'var(--gold)', borderRadius: '2px', transition: 'transform 0.3s' }} />
           </div>
         </div>
 
