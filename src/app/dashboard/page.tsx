@@ -67,10 +67,11 @@ const fieldStyle: React.CSSProperties = {
   padding: '9px 12px', borderRadius: '7px', fontSize: '12px', outline: 'none', boxSizing: 'border-box',
 }
 
-function LabPanel({ lab, stageColor, submission, onSubmit }: {
+function LabPanel({ lab, stageColor, submission, autoReview, onSubmit }: {
   lab: LabMeta
   stageColor: string
   submission: LabSubmission | null
+  autoReview: boolean
   onSubmit: (lab: LabMeta, url: string, notes: string) => Promise<string | null>
 }) {
   const [url,        setUrl]        = useState(submission?.submission_url || '')
@@ -79,6 +80,7 @@ function LabPanel({ lab, stageColor, submission, onSubmit }: {
   const [error,      setError]      = useState<string | null>(null)
 
   const status = submission ? LAB_STATUS[submission.status] : null
+  const relatedLesson = LESSON_MAP.get(lab.lessonId)
   // A reviewer asking for changes reopens the form for a resubmission
   const canSubmit = !submission || submission.status === 'revision_requested'
 
@@ -105,6 +107,51 @@ function LabPanel({ lab, stageColor, submission, onSubmit }: {
           </span>
         )}
       </div>
+
+      <details style={{ marginBottom: '12px' }}>
+        <summary style={{ cursor: 'pointer', color: 'var(--ink-2)', fontSize: '12px', fontWeight: 600, padding: '8px 0' }}>
+          Lab instructions, evidence, and review criteria
+        </summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '8px 0 4px', fontSize: '12px', color: 'var(--ink-3)', lineHeight: 1.6 }}>
+          <p style={{ margin: 0 }}>{lab.objective}</p>
+          <div>
+            <strong style={{ color: 'var(--ink-2)' }}>Steps</strong>
+            <ol style={{ margin: '4px 0 0', paddingLeft: '20px' }}>
+              {lab.steps.map(step => <li key={step}>{step}</li>)}
+            </ol>
+          </div>
+          <div>
+            <strong style={{ color: 'var(--ink-2)' }}>Deliverables</strong>
+            <ul style={{ margin: '4px 0 0', paddingLeft: '20px' }}>
+              {lab.deliverables.map(deliverable => <li key={deliverable}>{deliverable}</li>)}
+            </ul>
+          </div>
+          <p style={{ margin: 0 }}><strong style={{ color: 'var(--ink-2)' }}>Accepted evidence: </strong>{lab.acceptedEvidence}</p>
+          <div>
+            <strong style={{ color: 'var(--ink-2)' }}>Review criteria</strong>
+            <ul style={{ margin: '4px 0 0', paddingLeft: '20px' }}>
+              {lab.reviewCriteria.map(criterion => <li key={criterion}>{criterion}</li>)}
+            </ul>
+          </div>
+          <p id={`workshop-checkpoint-${lab.id}`} style={{ margin: 0 }}><strong style={{ color: 'var(--ink-2)' }}>SDK workshop checkpoint: </strong>{lab.workshopCheckpoint}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
+            {relatedLesson && (
+              <Link href={`/learn/${lab.lessonId}`} style={{ color: 'var(--blue)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+                Open related lesson: {relatedLesson.title} →
+              </Link>
+            )}
+            <a href={`#workshop-checkpoint-${lab.id}`} style={{ color: 'var(--blue)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+              Jump to SDK workshop checkpoint ↓
+            </a>
+          </div>
+          <p style={{ margin: 0 }}>
+            <strong style={{ color: 'var(--ink-2)' }}>After submission: </strong>
+            {autoReview
+              ? 'Automated checks may approve clear passing evidence; otherwise the submission stays available for mentor review. Check the status and feedback here; revise and resubmit if changes are requested.'
+              : 'A mentor reviews the evidence and posts a status or feedback here. If changes are requested, update your work and resubmit from this panel.'}
+          </p>
+        </div>
+      </details>
 
       {submission?.feedback && (
         <div style={{ fontSize: '12px', color: 'var(--ink-3)', lineHeight: 1.5, padding: '10px 12px', background: 'var(--bg-2)', borderLeft: `2px solid ${status?.color}`, borderRadius: '4px', marginBottom: '10px' }}>
@@ -402,6 +449,7 @@ export default function DashboardPage() {
                                 lab={lab}
                                 stageColor={stage.color}
                                 submission={labSubs[lab.id] || null}
+                                autoReview={autoReview}
                                 onSubmit={(l, url, notes) => submitLab(l, stage.id, url, notes)}
                               />
                             ))}
