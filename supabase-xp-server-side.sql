@@ -5,9 +5,10 @@
 -- complete, so the XP total (and the leaderboard) was client-trusted — anyone
 -- could POST any number. This migration moves XP awarding to the server:
 --
---   • lesson_catalog holds the canonical XP for every lesson (seeded below).
+--   • lesson_catalog holds the canonical XP for built-in lessons (seeded below).
+--     Published admin-authored lessons use their XP and stage from custom_lessons.
 --   • complete_lesson(p_lesson_id) is the ONLY path that may raise profiles.xp.
---     It marks the lesson complete and, the first time only, adds the catalog XP.
+--     It marks the lesson complete and, the first time only, adds its stored XP.
 --   • the profiles guard trigger now blocks any other xp change by a non-admin.
 --
 -- Apply AFTER supabase-privilege-hardening.sql (it extends the trigger function
@@ -116,8 +117,16 @@ begin
   select xp, stage into v_xp, v_stage
   from public.lesson_catalog where id = p_lesson_id;
 
+  -- Custom lessons are editable, but only published lessons may be completed.
+  -- Their XP and stage are read from the trusted database row, never the client.
   if v_xp is null then
-    return json_build_object('ok', false, 'message', 'Unknown lesson');
+    select xp, stage into v_xp, v_stage
+    from public.custom_lessons
+    where id = p_lesson_id and published;
+  end if;
+
+  if v_xp is null then
+    return json_build_object('ok', false, 'message', 'Unknown or unpublished lesson');
   end if;
 
   -- Caller must be enrolled (mirrors the app's own gate)
