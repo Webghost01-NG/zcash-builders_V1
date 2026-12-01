@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
@@ -31,14 +31,17 @@ interface FormData {
 }
 
 export default function ApplyPage() {
-  
-
   const [form, setForm] = useState<FormData>({
     name: '', email: '', github: '', country: '', background: '', motivation: '',
   })
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const errorRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
 
   function update(field: keyof FormData, value: string) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -159,7 +162,7 @@ export default function ApplyPage() {
             Apply to Zcash <em style={{ fontStyle: 'italic', color: 'var(--gold)' }}>Builders</em>
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--ink-3)', lineHeight: 1.7 }}>
-            8 weeks · Free · Fully remote. We welcome developers at all levels — you don't need blockchain experience, just programming experience and genuine curiosity about privacy technology.
+            8 weeks · Free · Fully remote. We welcome developers at all levels — you don&apos;t need blockchain experience, just programming experience and genuine curiosity about privacy technology.
           </p>
         </div>
 
@@ -180,8 +183,9 @@ export default function ApplyPage() {
           {/* Name + Email */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
             <div>
-              <label style={labelStyle}>Full Name *</label>
+              <label htmlFor="application-name" style={labelStyle}>Full Name *</label>
               <input
+                id="application-name"
                 type="text"
                 value={form.name}
                 onChange={e => update('name', e.target.value)}
@@ -193,8 +197,9 @@ export default function ApplyPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Email *</label>
+              <label htmlFor="application-email" style={labelStyle}>Email *</label>
               <input
+                id="application-email"
                 type="email"
                 value={form.email}
                 onChange={e => update('email', e.target.value)}
@@ -210,8 +215,9 @@ export default function ApplyPage() {
           {/* GitHub + Country */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
             <div>
-              <label style={labelStyle}>GitHub Username</label>
+              <label htmlFor="application-github" style={labelStyle}>GitHub Username</label>
               <input
+                id="application-github"
                 type="text"
                 value={form.github}
                 onChange={e => update('github', e.target.value)}
@@ -222,8 +228,9 @@ export default function ApplyPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Country</label>
+              <label htmlFor="application-country" style={labelStyle}>Country</label>
               <input
+                id="application-country"
                 type="text"
                 value={form.country}
                 onChange={e => update('country', e.target.value)}
@@ -236,14 +243,16 @@ export default function ApplyPage() {
           </div>
 
           {/* Primary language */}
-          <div>
-            <label style={labelStyle}>Primary Programming Language *</label>
+          <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <legend style={labelStyle}>Primary Programming Language *</legend>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '8px' }}>
               {backgrounds.map(bg => (
                 <button
                   key={bg.value}
+                  className="apply-language-button"
                   type="button"
                   onClick={() => update('background', bg.value)}
+                  aria-pressed={form.background === bg.value}
                   style={{
                     padding: '10px 14px',
                     borderRadius: '8px',
@@ -263,28 +272,32 @@ export default function ApplyPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           {/* Motivation */}
           <div>
-            <label style={labelStyle}>Why do you want to build on Zcash? *</label>
+            <label htmlFor="application-motivation" style={labelStyle}>Why do you want to build on Zcash? *</label>
             <textarea
+              id="application-motivation"
               value={form.motivation}
               onChange={e => update('motivation', e.target.value)}
-              placeholder="Tell us what you want to build, why privacy matters to you, and what you hope to get out of the program. No minimum length — just be genuine."
+              placeholder="Tell us what you want to build, why privacy matters to you, and what you hope to get out of the program (at least 50 characters)."
+              required
+              minLength={50}
+              aria-describedby="motivation-count"
               rows={5}
               style={{ ...inputStyle, minHeight: '140px', resize: 'vertical', lineHeight: 1.6 }}
               onFocus={e => e.target.style.borderColor = 'var(--gold)'}
               onBlur={e => e.target.style.borderColor = 'var(--line-2)'}
             />
-            <div style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--ink-5)', marginTop: '5px' }}>
+            <div id="motivation-count" style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--ink-5)', marginTop: '5px' }}>
               {form.motivation.length} characters
             </div>
           </div>
 
           {/* Error */}
           {error && (
-            <div style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--red)', background: 'var(--red-faint)', border: '1px solid var(--red-dim)', padding: '12px 14px', borderRadius: '8px' }}>
+            <div ref={errorRef} id="application-error" role="alert" aria-atomic="true" tabIndex={-1} style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--red)', background: 'var(--red-faint)', border: '1px solid var(--red-dim)', padding: '12px 14px', borderRadius: '8px' }}>
               {error}
             </div>
           )}
@@ -334,6 +347,7 @@ export default function ApplyPage() {
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
         textarea:focus { border-color: var(--gold) !important; outline: none; }
+        .apply-language-button:focus-visible, #application-error:focus { outline: 2px solid var(--gold); outline-offset: 3px; }
       `}</style>
     </main>
   )

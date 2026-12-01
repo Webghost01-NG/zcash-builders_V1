@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -24,8 +24,13 @@ function LoginForm() {
   const [error, setError]       = useState('')
   const [mode, setMode]         = useState<'signin' | 'magic'>('signin')
   const [magicSent, setMagicSent] = useState(false)
+  const errorRef = useRef<HTMLDivElement>(null)
 
   const next = searchParams.get('next') || '/portal'
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
 
   // If already logged in, redirect
   useEffect(() => {
@@ -118,10 +123,13 @@ function LoginForm() {
         </div>
 
         {/* Mode tabs */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', background: 'var(--bg-4)', borderRadius: '8px', padding: '3px' }}>
+        <div role="group" aria-label="Sign-in method" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', background: 'var(--bg-4)', borderRadius: '8px', padding: '3px' }}>
           {(['signin', 'magic'] as const).map(m => (
             <button
               key={m}
+              type="button"
+              aria-pressed={mode === m}
+              className="login-mode-button"
               onClick={() => { setMode(m); setError(''); setMagicSent(false) }}
               style={{
                 padding: '8px',
@@ -145,7 +153,7 @@ function LoginForm() {
 
         {/* Magic link sent state */}
         {magicSent ? (
-          <div style={{ textAlign: 'center', padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ fontSize: '32px' }}>📬</div>
             <div style={{ fontFamily: 'var(--serif)', fontSize: '20px' }}>Check your email</div>
             <div style={{ fontSize: '13px', color: 'var(--ink-3)', lineHeight: 1.6 }}>
@@ -162,10 +170,11 @@ function LoginForm() {
           /* Form */
           <form onSubmit={mode === 'signin' ? handleSignIn : handleMagicLink} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
+              <label htmlFor="login-email" style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
                 Email
               </label>
               <input
+                id="login-email"
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -181,7 +190,7 @@ function LoginForm() {
             {mode === 'signin' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
+                  <label htmlFor="login-password" style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
                     Password
                   </label>
                   <button
@@ -193,6 +202,7 @@ function LoginForm() {
                   </button>
                 </div>
                 <input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
@@ -208,7 +218,7 @@ function LoginForm() {
 
             {/* Error */}
             {error && (
-              <div style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--red)', background: 'var(--red-faint)', border: '1px solid var(--red-dim)', padding: '10px 12px', borderRadius: '6px' }}>
+              <div ref={errorRef} id="login-error" role="alert" aria-atomic="true" tabIndex={-1} style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--red)', background: 'var(--red-faint)', border: '1px solid var(--red-dim)', padding: '10px 12px', borderRadius: '6px' }}>
                 {error}
               </div>
             )}
@@ -304,6 +314,7 @@ export default function LoginPage() {
         @keyframes spin { to { transform: rotate(360deg); } }
         input:focus { border-color: var(--gold) !important; }
         a:hover { opacity: 0.8; }
+        .login-mode-button:focus-visible, #login-error:focus { outline: 2px solid var(--gold); outline-offset: 3px; }
       `}</style>
     </main>
   )
