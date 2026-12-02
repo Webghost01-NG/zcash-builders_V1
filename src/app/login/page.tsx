@@ -22,7 +22,7 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState('')
-  const [mode, setMode]         = useState<'signin' | 'magic'>('signin')
+  const [mode, setMode]         = useState<'signin' | 'magic'>(() => searchParams.get('next') === '/application-status' ? 'magic' : 'signin')
   const [magicSent, setMagicSent] = useState(false)
   const errorRef = useRef<HTMLDivElement>(null)
 
@@ -39,7 +39,7 @@ function LoginForm() {
     client.auth.getSession().then(({ data: { session } }) => {
       if (session) router.push(next)
     })
-  }, [])
+  }, [next, router])
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault()
@@ -115,10 +115,12 @@ function LoginForm() {
             Cohort 01 · 2026
           </div>
           <div style={{ fontFamily: 'var(--serif)', fontSize: 'clamp(22px,3vw,28px)', marginBottom: '5px' }}>
-            Welcome back
+            {next === '/application-status' ? 'Check your application' : 'Welcome back'}
           </div>
           <div style={{ fontSize: '13px', color: 'var(--ink-3)' }}>
-            Sign in to access your portal and learning dashboard.
+            {next === '/application-status'
+              ? 'Enter the email you used to apply. We’ll send a sign-in link so you can securely check your decision.'
+              : 'Sign in to access your portal and learning dashboard.'}
           </div>
         </div>
 
@@ -290,8 +292,9 @@ function LoginForm() {
 
       {/* Footer note */}
       <div style={{ textAlign: 'center', fontSize: '12px', color: 'var(--ink-4)', lineHeight: 1.6 }}>
-        Access is invitation-only. Applications open at{' '}
-        <Link href="/apply" style={{ color: 'var(--gold)' }}>zcashbuilders.dev/apply</Link>
+        {next === '/application-status'
+          ? 'We only show a status associated with the email address you verify.'
+          : <>Access is invitation-only. Applications open at{' '}<Link href="/apply" style={{ color: 'var(--gold)' }}>zcashbuilders.dev/apply</Link></>}
       </div>
     </div>
   )

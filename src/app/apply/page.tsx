@@ -78,7 +78,7 @@ export default function ApplyPage() {
     if (error) {
       // Duplicate email
       if (error.code === '23505') {
-        setError('This email has already been used to apply. Check your inbox for a confirmation.')
+        setError('An application already exists for this email. Sign in with that email to check its status.')
       } else {
         setError('Something went wrong. Please try again.')
         console.error(error)
@@ -127,10 +127,13 @@ export default function ApplyPage() {
             Application received
           </div>
           <div style={{ fontSize: '14px', color: 'var(--ink-3)', lineHeight: 1.7, maxWidth: '380px' }}>
-            Thanks <strong style={{ color: 'var(--ink-2)' }}>{form.name.split(' ')[0]}</strong> — we have your application for Cohort 01. We review applications on a rolling basis and will email you at <strong style={{ color: 'var(--ink-2)' }}>{form.email}</strong> with a decision.
+            Thanks <strong style={{ color: 'var(--ink-2)' }}>{form.name.split(' ')[0]}</strong> — we have your application for Cohort 01. Sign in with <strong style={{ color: 'var(--ink-2)' }}>{form.email}</strong> any time to see whether it is pending, accepted, waitlisted, or rejected.
           </div>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '8px' }}>
-            <Link href="/learn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 20px', background: 'var(--gold)', color: '#000', fontWeight: 600, fontSize: '13px', borderRadius: '8px', minHeight: '44px' }}>
+            <Link href="/application-status" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 20px', background: 'var(--gold)', color: '#000', fontWeight: 600, fontSize: '13px', borderRadius: '8px', minHeight: '44px' }}>
+              Check application status
+            </Link>
+            <Link href="/learn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 20px', border: '1px solid var(--line-2)', color: 'var(--ink-3)', fontSize: '13px', borderRadius: '8px', minHeight: '44px' }}>
               Browse curriculum
             </Link>
             <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 20px', border: '1px solid var(--line-2)', color: 'var(--ink-3)', fontSize: '13px', borderRadius: '8px', minHeight: '44px' }}>
@@ -298,7 +301,7 @@ export default function ApplyPage() {
           {/* Error */}
           {error && (
             <div ref={errorRef} id="application-error" role="alert" aria-atomic="true" tabIndex={-1} style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--red)', background: 'var(--red-faint)', border: '1px solid var(--red-dim)', padding: '12px 14px', borderRadius: '8px' }}>
-              {error}
+              {error}{error.startsWith('An application already exists') && <> <Link href="/application-status" style={{ color: 'var(--gold)', textDecoration: 'underline' }}>Check its status</Link>.</>}
             </div>
           )}
 
