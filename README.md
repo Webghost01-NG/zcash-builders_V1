@@ -59,6 +59,8 @@ The public landing page can be viewed without signing in. Applying, signing in, 
 | `supabase-*.sql` | Supabase schema, policy, and function setup scripts |
 | `supabase/functions/` | Supabase Edge Functions, including automatic lab review |
 
+After applying `supabase-schema.sql`, apply `supabase-application-status.sql` to enable the private applicant status lookup. It adds an authenticated function that returns only the latest application status for the signed-in email; it does not grant applicants direct access to application rows.
+
 Lesson IDs are used to associate learner progress with lessons. Keep existing IDs stable; add new IDs rather than renumbering lessons.
 
 ## Contributing
