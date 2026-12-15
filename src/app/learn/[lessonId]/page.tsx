@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect, use, useSyncExternalStore } from 'react'
+import DOMPurify, { type Config } from 'dompurify'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -41,6 +42,27 @@ const STAGE_LABELS: Record<string, { label: string; color: string; bg: string }>
   '03': { label: 'Stage 03 · Advanced', color: C.green, bg: C.greenFaint },
 }
 
+const LESSON_HTML_POLICY: Config = {
+  ALLOWED_TAGS: [
+    'a', 'blockquote', 'br', 'code', 'div', 'em', 'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4',
+    'hr', 'li', 'ol', 'p', 'pre', 'span', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul',
+    'svg', 'circle', 'defs', 'ellipse', 'g', 'line', 'linearGradient', 'marker', 'path', 'polygon', 'polyline',
+    'radialGradient', 'rect', 'stop', 'text', 'tspan', 'use',
+  ],
+  ALLOWED_ATTR: [
+    'aria-label', 'class', 'colspan', 'cx', 'cy', 'd', 'fill', 'font-family', 'font-size', 'font-weight',
+    'height', 'href', 'id', 'marker-end', 'marker-start', 'markerHeight', 'markerWidth', 'orient', 'points',
+    'preserveAspectRatio', 'r', 'rel', 'refX', 'refY', 'role', 'rowspan', 'rx', 'scope', 'start', 'stroke',
+    'stroke-linecap', 'stroke-linejoin', 'stroke-width', 'style', 'target', 'text-anchor', 'transform',
+    'viewBox', 'width', 'x', 'x1', 'x2', 'xmlns', 'y', 'y1', 'y2',
+  ],
+  ALLOW_ARIA_ATTR: true,
+  ALLOW_DATA_ATTR: false,
+  FORBID_TAGS: ['foreignObject', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
+}
+
+const subscribeToNothing = () => () => {}
+
 interface PageParams {
   lessonId: string
 }
@@ -62,6 +84,11 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
   const [stageLessons, setStageLessons] = useState<{ id: string; title: string; completed: boolean }[]>([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const lesson = staticLesson ?? customLesson
+  const sanitizedContent = useSyncExternalStore(
+    subscribeToNothing,
+    () => lesson ? DOMPurify.sanitize(lesson.content, LESSON_HTML_POLICY) as string : '',
+    () => '',
+  )
 
   /* ── Auth + profile ── */
   useEffect(() => {
@@ -321,7 +348,7 @@ export default function LessonPage({ params }: { params: Promise<PageParams> }) 
             {/* Lesson HTML content */}
             <div
               className="lesson-content"
-              dangerouslySetInnerHTML={{ __html: lesson.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizedContent }}
               style={{
                 color: C.ink2,
                 lineHeight: 1.8,
