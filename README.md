@@ -72,6 +72,10 @@ The public landing page can be viewed without signing in. Applying, signing in, 
 | `supabase/migrations/` | Ordered schema, policy, function, and seed migrations |
 | `supabase/functions/` | Supabase Edge Functions, including automatic lab review |
 
+## UI styling
+
+Use Tailwind utilities for layout, spacing, and typography. For interface colors, use the shared CSS variables from `src/app/globals.css` through Tailwind arbitrary values such as `text-[var(--ink-2)]` and `bg-[var(--bg-3)]`. Avoid literal color values and Tailwind's default color palette in application screens so admin pages stay aligned with the shared design system.
+
 Migrations run once per database in timestamp order. The enrollment-name migration includes a one-time profile backfill. The application-submission migration refuses to proceed when normalized duplicate emails exist; review and resolve those records before applying it to a database with existing data. Seed migrations insert curriculum video, XP, lab, and evidence metadata for a fresh database.
 
 For a hosted database previously configured by manually running the old root SQL scripts, do not reset it or blindly replay migrations. Compare the live schema/data with each migration, then register only changes already applied using `supabase migration repair --status applied <version>` for each verified migration version. Apply any missing migrations through the normal migration workflow. Back up the hosted database before making changes.
