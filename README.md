@@ -45,6 +45,7 @@ The public landing page can be viewed without signing in. Applying, signing in, 
 | --- | --- |
 | `npm run dev` | Start the local development server |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run isolated application validation tests |
 | `npm run build` | Create a production build |
 | `npm run start` | Serve a production build locally |
 
@@ -62,6 +63,8 @@ The public landing page can be viewed without signing in. Applying, signing in, 
 | `supabase/functions/` | Supabase Edge Functions, including automatic lab review |
 
 After applying `supabase-schema.sql`, apply `supabase-application-status.sql` to enable the private applicant status lookup. It adds an authenticated function that returns only the latest application status for the signed-in email; it does not grant applicants direct access to application rows.
+
+Pull requests run `npm test`, `npm run lint`, and `npm run build`. The lab auto-review evidence/security tests run with Deno using `deno test --allow-net supabase/functions/lab-auto-review/*_test.ts`. These checks use mocked network responses and do not connect to production Supabase. Database-dependent auth, cohort, and enrollment behavior still requires a local Supabase test project and is not exercised by this CI workflow.
 
 Lesson IDs are used to associate learner progress with lessons. Keep existing IDs stable; add new IDs rather than renumbering lessons.
 

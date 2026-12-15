@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
-
-const allowedBackgrounds = new Set(['rust', 'typescript', 'python', 'mobile', 'go', 'other'])
+import { validateApplication } from '@/lib/applications/validation.mjs'
 
 export async function POST(request: NextRequest) {
   const body: unknown = await request.json().catch(() => null)
@@ -9,20 +8,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Submit a valid application form.' }, { status: 400 })
   }
 
-  const value = body as Record<string, unknown>
-  const name = typeof value.name === 'string' ? value.name.trim() : ''
-  const email = typeof value.email === 'string' ? value.email.trim().toLowerCase() : ''
-  const github = typeof value.github === 'string' ? value.github.trim() : ''
-  const country = typeof value.country === 'string' ? value.country.trim() : ''
-  const motivation = typeof value.motivation === 'string' ? value.motivation.trim() : ''
-  const cohortId = typeof value.cohortId === 'string' ? value.cohortId : ''
-
-  if (name.length < 2 || name.length > 100) return NextResponse.json({ error: 'Your name must be between 2 and 100 characters.' }, { status: 400 })
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
-  if (github.length > 100 || country.length > 100) return NextResponse.json({ error: 'GitHub and country fields must be 100 characters or fewer.' }, { status: 400 })
-  if (typeof value.background !== 'string' || !allowedBackgrounds.has(value.background)) return NextResponse.json({ error: 'Select a listed primary language.' }, { status: 400 })
-  if (motivation.length > 2000) return NextResponse.json({ error: 'Motivation must be 2,000 characters or fewer.' }, { status: 400 })
-  if (!cohortId || cohortId.length > 100) return NextResponse.json({ error: 'Choose an available cohort.' }, { status: 400 })
+  const validation = validateApplication(body)
+  if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 })
+  const { name, email, github, country, background, motivation, cohortId } = validation.value
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!serviceKey) return NextResponse.json({ error: 'Application submissions are temporarily unavailable.' }, { status: 503 })
@@ -34,7 +22,7 @@ export async function POST(request: NextRequest) {
     p_email: email,
     p_github: github || null,
     p_country: country || null,
-    p_background: value.background,
+    p_background: background,
     p_motivation: motivation,
     p_cohort_id: cohortId,
     p_ip: request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown',
