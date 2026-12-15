@@ -29,21 +29,27 @@ function AchievementBadge({ id, earned }: { id: string; earned: boolean }) {
   const a = ACHIEVEMENTS.find(a => a.id === id)
   if (!a) return null
   return (
-    <div
+    <figure
       title={`${a.label}${earned ? '' : ' — locked'}\n${a.desc}`}
+      role="img"
+      aria-label={`${a.label}. ${earned ? 'Earned.' : 'Locked.'} ${a.desc}`}
       style={{
-        width: '44px', height: '44px', borderRadius: '10px',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: '20px',
-        border: earned ? '1px solid var(--gold-dim)' : '1px solid var(--line)',
-        background: earned ? 'rgba(244,183,40,0.08)' : 'var(--bg-3)',
-        opacity: earned ? 1 : 0.3,
-        filter: earned ? 'none' : 'grayscale(1)',
-        cursor: 'default', flexShrink: 0, transition: 'all 0.15s',
+        width: 'min(100%, 160px)', margin: 0, display: 'flex', flexDirection: 'column',
+        alignItems: 'flex-start', gap: '6px', fontSize: '12px', color: 'var(--ink-2)',
       }}
     >
-      {a.emoji}
-    </div>
+      <span style={{
+        width: '44px', height: '44px', borderRadius: '10px', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', fontSize: '20px',
+        border: earned ? '1px solid var(--gold-dim)' : '1px solid var(--line)',
+        background: earned ? 'rgba(244,183,40,0.08)' : 'var(--bg-3)',
+        filter: earned ? 'none' : 'grayscale(1)', flexShrink: 0,
+      }}>
+        {a.emoji}
+      </span>
+      <span style={{ fontWeight: 600 }}>{a.label} · {earned ? 'Earned' : 'Locked'}</span>
+      <span style={{ color: 'var(--ink-3)', lineHeight: 1.4 }}>{a.desc}</span>
+    </figure>
   )
 }
 
@@ -298,7 +304,7 @@ export default function PortalPage() {
               <div style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: '14px' }}>
                 Achievements · {earnedIds.length} / {ACHIEVEMENTS.length}
               </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }} aria-label="Achievement badges and earning requirements">
                 {ACHIEVEMENTS.map(a => (
                   <AchievementBadge key={a.id} id={a.id} earned={earnedIds.includes(a.id)} />
                 ))}
