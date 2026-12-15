@@ -21,7 +21,9 @@ function LoginForm() {
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading]   = useState(false)
-  const [error, setError]       = useState('')
+  const [error, setError]       = useState(() => searchParams.get('oauth_error') === 'github'
+    ? 'GitHub sign-in could not be completed. Try another sign-in method or contact support.'
+    : '')
   const [mode, setMode]         = useState<'signin' | 'magic'>(() => searchParams.get('next') === '/application-status' ? 'magic' : 'signin')
   const [magicSent, setMagicSent] = useState(false)
   const errorRef = useRef<HTMLDivElement>(null)
@@ -79,6 +81,37 @@ function LoginForm() {
 
     setMagicSent(true)
     setLoading(false)
+  }
+
+  async function handleGitHubSignIn() {
+    setError('')
+    setLoading(true)
+
+    const client = createClient()
+    if (!client) {
+      setError('Service not available. Please try again later.')
+      setLoading(false)
+      return
+    }
+
+    try {
+      const callback = new URL('/auth/callback', window.location.origin)
+      callback.searchParams.set('next', next)
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'github',
+        options: { redirectTo: callback.toString() },
+      })
+
+      if (error) {
+        setError(error.message.toLowerCase().includes('provider')
+          ? 'GitHub sign-in is not enabled for this project. Contact the administrator.'
+          : 'Could not connect to GitHub. Please try again.')
+        setLoading(false)
+      }
+    } catch {
+      setError('Could not connect to GitHub. Please try again.')
+      setLoading(false)
+    }
   }
 
   const inputStyle: React.CSSProperties = {
@@ -268,6 +301,25 @@ function LoginForm() {
           <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--ink-5)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>or</span>
           <div style={{ flex: 1, height: '1px', background: 'var(--line)' }} />
         </div>
+
+        <button
+          type="button"
+          onClick={handleGitHubSignIn}
+          disabled={loading}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
+            width: '100%', minHeight: '46px', padding: '11px 14px',
+            border: '1px solid var(--line-2)', borderRadius: '8px',
+            background: 'var(--bg-3)', color: 'var(--ink)',
+            fontSize: '13px', fontWeight: 600, fontFamily: 'var(--sans)',
+            cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.65 : 1,
+          }}
+        >
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.53v-2.08c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.24-1.65-1.24-1.65-1.02-.7.08-.69.08-.69 1.12.08 1.7 1.15 1.7 1.15 1 1.7 2.62 1.2 3.26.92.1-.73.39-1.22.71-1.5-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.12-1.44 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.3-2.61 5.24-5.1 5.52.4.35.76 1.03.76 2.08V22c0 .29.2.63.77.52A11.1 11.1 0 0 0 12 .9Z" />
+          </svg>
+          {loading ? 'Connecting to GitHub…' : 'Continue with GitHub'}
+        </button>
 
         {/* Apply link */}
         <Link
