@@ -1,6 +1,6 @@
 -- Zcash Builders — Admin & Mentor RLS Policies
 -- Run this in Supabase Dashboard → SQL Editor → New Query
--- This fills the gaps left in supabase-schema.sql:
+-- This fills the gaps left in the initial schema migration:
 --   · applications   had insert-only (no admin read)
 --   · lesson_progress had user-only (no mentor/admin read)
 --   · lab_submissions had user-only (no mentor/admin read)
@@ -94,3 +94,6 @@ create policy "Admins can manage cohorts"
 -- from pg_policies
 -- where schemaname = 'public'
 -- order by tablename, policyname;
+
+
+

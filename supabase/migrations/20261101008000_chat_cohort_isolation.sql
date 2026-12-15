@@ -31,3 +31,6 @@ create policy "Cohort members can post"
         and p.cohort_id = chat_messages.cohort_id
     )
   );
+
+
+

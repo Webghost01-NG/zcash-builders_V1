@@ -268,3 +268,6 @@ create index on public.lab_submissions(status);
 create index on public.applications(status);
 create index on public.applications(cohort_id);
 create index on public.chat_messages(cohort_id, channel, created_at desc);
+
+
+
