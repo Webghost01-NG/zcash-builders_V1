@@ -76,6 +76,56 @@ Migrations run once per database in timestamp order. The enrollment-name migrati
 
 For a hosted database previously configured by manually running the old root SQL scripts, do not reset it or blindly replay migrations. Compare the live schema/data with each migration, then register only changes already applied using `supabase migration repair --status applied <version>` for each verified migration version. Apply any missing migrations through the normal migration workflow. Back up the hosted database before making changes.
 
+## Deploy lab auto-review
+
+The `lab-auto-review` Edge Function checks submissions for labs configured for automatic review. Any missing evidence, inconclusive result, or GitHub API rate limit remains in the mentor review queue.
+
+1. Install and authenticate the [Supabase CLI](https://supabase.com/docs/guides/cli), then link the repository to the intended project:
+
+   ```bash
+   supabase login
+   supabase link --project-ref <project-ref>
+   ```
+
+2. Apply pending migrations to the linked project. This applies timestamped migrations in order, including `20261101013000_lab_auto_review.sql` and then `20261101014000_lab_evidence.sql`:
+
+   ```bash
+   supabase db push
+   ```
+
+   Review the CLI's migration plan before confirming. Do not use `supabase db reset` against a hosted project.
+
+3. Add a GitHub token as a local, untracked secret. A token is recommended because it raises the GitHub API limit from 60 to 5,000 requests per hour. Grant only the access needed to read the repositories being checked. Keep the token out of source control and shell command arguments.
+
+   Create `supabase/functions/.env` with this entry:
+
+   ```dotenv
+   GITHUB_TOKEN=<your-token>
+   ```
+
+   The `.env*` ignore rule excludes this file from Git. Upload it to the linked project's Edge Function secrets:
+
+   ```bash
+   supabase secrets set --env-file supabase/functions/.env
+   ```
+
+   Supabase provides `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_ANON_KEY` to hosted Edge Functions. Do not add these platform-provided values to the custom secrets file. For local function development, the CLI provides local Supabase values. Start the local stack and serve the function; the function runtime loads `supabase/functions/.env`:
+
+   ```bash
+   supabase start
+   supabase functions serve lab-auto-review
+   ```
+
+4. Deploy the function:
+
+   ```bash
+   supabase functions deploy lab-auto-review
+   ```
+
+   To deploy without GitHub authentication, omit the token secret. Checks can then hit GitHub's lower unauthenticated rate limit; rate-limited checks are kept for mentor review and are not automatically approved or rejected.
+
+5. Verify in the project that both migrations are recorded as applied and `lab-auto-review` is deployed. Submit a test lab using an authorized account and confirm that an inconclusive or rate-limited check stays pending for mentor review. Avoid testing with a real learner submission unless the project maintainer has designated a test account and lab.
+
 Pull requests run `npm test`, `npm run lint`, and `npm run build`. The lab auto-review evidence/security tests run with Deno using `deno test --allow-net supabase/functions/lab-auto-review/*_test.ts`. These checks use mocked network responses and do not connect to production Supabase. Database-dependent auth, cohort, and enrollment behavior still requires a local Supabase test project and is not exercised by this CI workflow.
 
 Lesson IDs are used to associate learner progress with lessons. Keep existing IDs stable; add new IDs rather than renumbering lessons.
