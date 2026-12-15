@@ -1,5 +1,5 @@
 -- Run against a Supabase database with pgTAP enabled, after applying
--- supabase-chat-cohort-isolation.sql. The transaction rolls back its fixtures.
+-- migration 20261101008000_chat_cohort_isolation.sql. The transaction rolls back its fixtures.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;

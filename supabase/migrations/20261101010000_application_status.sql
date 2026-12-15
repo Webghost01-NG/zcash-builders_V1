@@ -1,5 +1,5 @@
 -- Zcash Builders — private applicant status lookup
--- Run in Supabase Dashboard → SQL Editor → New Query after supabase-schema.sql.
+-- The initial schema migration creates the applications table used below.
 -- The RPC returns only the latest status for the authenticated user's email.
 -- Applicants cannot read application rows or their personal/admin-review data.
 
@@ -24,3 +24,6 @@ $$;
 
 revoke all on function public.get_my_application_status() from public, anon;
 grant execute on function public.get_my_application_status() to authenticated;
+
+
+

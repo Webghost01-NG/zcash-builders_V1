@@ -9,6 +9,7 @@ The course moves from blockchain fundamentals through Zcash protocols and applic
 ### Requirements
 
 - Node.js and npm
+- Docker and the Supabase CLI for local database setup
 - A Supabase project for features that use authentication or stored data
 
 ### Setup
@@ -27,17 +28,26 @@ The course moves from blockchain fundamentals through Zcash protocols and applic
 
 3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` using the values for your Supabase project. The example file contains placeholders. Do not commit `.env.local` or private credentials.
 
-   Set `SUPABASE_SERVICE_ROLE_KEY` as a server-only environment variable for application submissions. Never expose it with a `NEXT_PUBLIC_` prefix. Apply `supabase-application-submission.sql` in the Supabase SQL Editor after `supabase-schema.sql`; review and resolve any duplicate normalized applicant emails first. The migration enforces one application per email and limits submissions to five per network address per hour.
+   Set `SUPABASE_SERVICE_ROLE_KEY` as a server-only environment variable for application submissions. Never expose it with a `NEXT_PUBLIC_` prefix. Before an existing project adopts the application submission migration, review and resolve duplicate normalized application emails; the migration intentionally does not delete existing records.
 
-4. Start the development server:
+4. Start the local Supabase stack and apply all migrations to a clean database:
+
+   ```bash
+   npx supabase start
+   npx supabase db reset
+   ```
+
+   `db reset` recreates the local database and applies `supabase/migrations/` in timestamp order. Do not run it against a hosted project; it deletes local database data.
+
+5. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-5. Open [http://localhost:3000](http://localhost:3000).
+6. Open [http://localhost:3000](http://localhost:3000).
 
-The public landing page can be viewed without signing in. Applying, signing in, and portal features need working Supabase configuration and the corresponding database setup. SQL setup files are provided in the repository root; check with the project maintainers for the correct setup procedure before applying them to a shared project.
+The public landing page can be viewed without signing in. Applying, signing in, and portal features need working Supabase configuration and the migrations in `supabase/migrations/`.
 
 ## Useful commands
 
@@ -59,10 +69,12 @@ The public landing page can be viewed without signing in. Applying, signing in, 
 | `src/lib/curriculum/content/` | Lesson text grouped by module |
 | `src/lib/supabase/` | Supabase browser, server, and middleware clients |
 | `src/types/` | Shared application and database-facing TypeScript types |
-| `supabase-*.sql` | Supabase schema, policy, and function setup scripts |
+| `supabase/migrations/` | Ordered schema, policy, function, and seed migrations |
 | `supabase/functions/` | Supabase Edge Functions, including automatic lab review |
 
-After applying `supabase-schema.sql`, apply `supabase-application-status.sql` to enable the private applicant status lookup. It adds an authenticated function that returns only the latest application status for the signed-in email; it does not grant applicants direct access to application rows.
+Migrations run once per database in timestamp order. The enrollment-name migration includes a one-time profile backfill. The application-submission migration refuses to proceed when normalized duplicate emails exist; review and resolve those records before applying it to a database with existing data. Seed migrations insert curriculum video, XP, lab, and evidence metadata for a fresh database.
+
+For a hosted database previously configured by manually running the old root SQL scripts, do not reset it or blindly replay migrations. Compare the live schema/data with each migration, then register only changes already applied using `supabase migration repair --status applied <version>` for each verified migration version. Apply any missing migrations through the normal migration workflow. Back up the hosted database before making changes.
 
 Pull requests run `npm test`, `npm run lint`, and `npm run build`. The lab auto-review evidence/security tests run with Deno using `deno test --allow-net supabase/functions/lab-auto-review/*_test.ts`. These checks use mocked network responses and do not connect to production Supabase. Database-dependent auth, cohort, and enrollment behavior still requires a local Supabase test project and is not exercised by this CI workflow.
 

@@ -1,4 +1,4 @@
--- Public application submission controls. Apply after supabase-schema.sql.
+-- Public application submission controls; follows initial application schema.
 -- Existing duplicate emails must be reviewed and resolved before creating the
 -- unique index; this migration intentionally does not delete application data.
 
@@ -98,3 +98,6 @@ $$;
 
 revoke all on function public.submit_public_application(text, text, text, text, text, text, text, text) from public;
 grant execute on function public.submit_public_application(text, text, text, text, text, text, text, text) to service_role;
+
+
+

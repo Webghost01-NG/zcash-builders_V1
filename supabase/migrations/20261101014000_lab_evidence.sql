@@ -10,7 +10,7 @@
 -- (submission status 'submitted'). The auto path never auto-rejects — a failed
 -- heuristic routes to a mentor, it does not penalise the student.
 --
--- Apply after: supabase-lab-auto-review.sql
+-- Follows the lab auto-review migration.
 -- Deploy with:  supabase db execute (or paste in the SQL editor)
 -- -----------------------------------------------------------------------------
 
@@ -58,3 +58,6 @@ insert into public.lab_evidence (lab_id, kind, requirements) values
   ('lab-05', 'manual_only', '{}')
 on conflict (lab_id) do update
   set kind = excluded.kind, requirements = excluded.requirements;
+
+
+

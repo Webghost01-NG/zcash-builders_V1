@@ -11,8 +11,7 @@
 --     It marks the lesson complete and, the first time only, adds its stored XP.
 --   • the profiles guard trigger now blocks any other xp change by a non-admin.
 --
--- Apply AFTER supabase-privilege-hardening.sql (it extends the trigger function
--- that file creates). Run the whole file once in the Supabase SQL Editor.
+-- This extends the profile guard created by the privilege-hardening migration.
 -- Re-run safe: the seed upserts and the functions are CREATE OR REPLACE.
 
 -- ── 1. Canonical lesson XP ────────────────────────────────────────────────────
@@ -168,7 +167,7 @@ $$;
 grant execute on function public.complete_lesson(text) to authenticated;
 
 -- ── 3. Lock direct xp writes ──────────────────────────────────────────────────
--- Extends the profiles guard from supabase-privilege-hardening.sql to also block
+-- Extends the profiles guard from the privilege-hardening migration to also block
 -- xp changes by non-admins, except the award path above (which sets app.award_xp).
 create or replace function public.guard_profile_privileged_columns()
 returns trigger
@@ -199,3 +198,6 @@ end;
 $$;
 -- Trigger itself is unchanged (created by the hardening migration); replacing the
 -- function body is enough.
+
+
+

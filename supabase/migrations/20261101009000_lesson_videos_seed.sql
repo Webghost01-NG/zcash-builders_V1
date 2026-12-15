@@ -8,7 +8,7 @@
 --
 -- Idempotent: each row inserts only if the same (lesson_id, url) isn't already
 -- present, so re-running is safe and admin-added videos are left untouched.
--- Apply after: supabase-admin-roles.sql (which defines lesson_videos).
+-- The preceding admin-roles migration defines lesson_videos.
 --
 -- Not seeded on purpose: a 33-second "Zancas' background" clip (l-01-12) that is
 -- background-only, and the two speculative "price/pump" videos. Several entries
@@ -66,3 +66,6 @@ where not exists (
   select 1 from public.lesson_videos e
   where e.lesson_id = v.lesson_id and e.url = v.url
 );
+
+
+
