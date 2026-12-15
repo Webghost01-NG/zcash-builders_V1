@@ -96,11 +96,14 @@ export default function ApplyPage() {
     e.preventDefault()
     setError('')
 
-    if (!form.name.trim())       return setError('Please enter your full name.')
-    if (!form.email.trim())      return setError('Please enter your email.')
+    if (loading) return
+    if (form.name.trim().length < 2 || form.name.trim().length > 100) return setError('Your name must be between 2 and 100 characters.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) || form.email.trim().length > 254) return setError('Enter a valid email address (maximum 254 characters).')
+    if (form.github.trim().length > 100) return setError('GitHub username or URL must be 100 characters or fewer.')
+    if (form.country.trim().length > 100) return setError('Country must be 100 characters or fewer.')
     if (!selectedCohortId)      return setError('Please choose a cohort that is accepting applications.')
-    if (!form.background)        return setError('Please select your primary language.')
-    if (form.motivation.trim().length < 50) return setError('Please tell us a bit more about your motivation (at least 50 characters).')
+    if (!backgrounds.some(option => option.value === form.background)) return setError('Please select a listed primary language.')
+    if (form.motivation.trim().length > 2000) return setError('Motivation must be 2,000 characters or fewer.')
 
     setLoading(true)
 
@@ -135,27 +138,19 @@ export default function ApplyPage() {
       return
     }
 
-    const { error } = await client
-      .from('applications')
-      .insert({
-        name:       form.name.trim(),
-        email:      form.email.trim().toLowerCase(),
-        github:     form.github.trim() || null,
-        country:    form.country.trim() || null,
-        background: form.background,
-        motivation: form.motivation.trim(),
-        cohort_id:  selectedCohortId,
-        status:     'pending',
-      })
+    const response = await fetch('/api/applications', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: form.name.trim(), email: form.email.trim().toLowerCase(),
+        github: form.github.trim(), country: form.country.trim(),
+        background: form.background, motivation: form.motivation.trim(), cohortId: selectedCohortId,
+      }),
+    })
+    const result = await response.json().catch(() => ({}))
 
-    if (error) {
-      // Duplicate email
-      if (error.code === '23505') {
-        setError('An application already exists for this email. Sign in with that email to check its status.')
-      } else {
-        setError('Something went wrong. Please try again.')
-        console.error(error)
-      }
+    if (!response.ok) {
+      setError(result.error ?? 'Something went wrong. Please try again.')
       setLoading(false)
       return
     }
