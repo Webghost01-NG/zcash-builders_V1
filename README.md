@@ -27,6 +27,8 @@ The course moves from blockchain fundamentals through Zcash protocols and applic
 
 3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` using the values for your Supabase project. The example file contains placeholders. Do not commit `.env.local` or private credentials.
 
+   Set `SUPABASE_SERVICE_ROLE_KEY` as a server-only environment variable for application submissions. Never expose it with a `NEXT_PUBLIC_` prefix. Apply `supabase-application-submission.sql` in the Supabase SQL Editor after `supabase-schema.sql`; review and resolve any duplicate normalized applicant emails first. The migration enforces one application per email and limits submissions to five per network address per hour.
+
 4. Start the development server:
 
    ```bash
