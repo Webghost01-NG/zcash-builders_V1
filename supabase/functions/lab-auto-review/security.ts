@@ -32,9 +32,9 @@ export type SafeFetchResult =
   | { ok: true; status: number; headers: Headers; text: string }
   | { ok: false; detail: string }
 
-const systemDnsResolver: DnsResolver = (hostname, recordType, signal) =>
+const systemDnsResolver: DnsResolver = (hostname, recordType) =>
   // Deno is only referenced when no resolver is injected (production path).
-  (globalThis as { Deno?: { resolveDns: DnsResolver } }).Deno!.resolveDns(hostname, recordType, { signal })
+  (globalThis as { Deno?: { resolveDns: (hostname: string, recordType: DnsRecordType) => Promise<string[]> } }).Deno!.resolveDns(hostname, recordType)
 
 export function parseAllowedUrl(raw: string, allowedHosts: Set<string> = REPO_HOSTS): DestinationCheck {
   if (raw.length > MAX_URL_LENGTH) {
